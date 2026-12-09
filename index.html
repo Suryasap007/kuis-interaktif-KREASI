@@ -1,1 +1,828 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Category Selection Board</title>
+  <!-- Google Fonts: Antonio untuk tipografi modern, tinggi & tegas -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Antonio:wght@600;700&display=swap" rel="stylesheet" />
 
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & VARIABEL GLOBAL
+       ========================================================================== */
+    :root {
+      --bg-page: #faf6f0;               /* Putih tulang / krem sangat muda harmonis */
+      --bg-page-accent: #f3ece1;        /* Gradien lembut latar belakang */
+      --tile-unselected: #eccea8;       /* Warna utama kotak belum dipilih */
+      --tile-unselected-hover: #e5c194; /* Warna aksen halus saat hover */
+      --tile-border: rgba(42, 31, 20, 0.12);
+      --tile-selected: #000000;         /* Hitam pekat setelah dipilih */
+      --text-unselected: #1c1611;       /* Cokelat gelap / hitam hangat */
+      --text-selected: #ffffff;         /* Putih bersih setelah dipilih */
+      --text-muted: #6e5d4f;            /* Teks header/footer sekunder */
+      --glow-flash: rgba(236, 206, 168, 0.85);
+      --shadow-soft: 0 6px 18px -4px rgba(34, 24, 14, 0.10), 0 2px 6px -1px rgba(34, 24, 14, 0.06);
+      --shadow-hover: 0 14px 28px -6px rgba(34, 24, 14, 0.18), 0 4px 10px -2px rgba(34, 24, 14, 0.08);
+      --shadow-selected: 0 4px 12px rgba(0, 0, 0, 0.16);
+      --radius-tile: clamp(12px, 1.5vw, 18px);
+      --font-main: 'Antonio', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    /* ==========================================================================
+       2. RESET & FULLSCREEN ZERO-SCROLL LAYOUT (100vw x 100dvh)
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      max-width: 100vw;
+      max-height: 100dvh;
+      overflow: hidden; /* Wajib: Tidak ada vertical maupun horizontal scroll */
+      background: radial-gradient(circle at 50% 45%, var(--bg-page) 0%, var(--bg-page-accent) 100%);
+      color: var(--text-unselected);
+      font-family: var(--font-main);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Kerangka utama 3 bagian: Header, Grid Utama, Footer */
+    .app-shell {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      padding: clamp(10px, 2vh, 22px) clamp(14px, 3vw, 36px);
+      gap: clamp(8px, 1.6vh, 18px);
+    }
+
+    /* ==========================================================================
+       3. HEADER & TOMBOL PENGATURAN SUARA (SOUND ON/OFF)
+       ========================================================================== */
+    .board-header {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: clamp(36px, 5vh, 48px);
+      padding: 0 clamp(92px, 12vw, 130px); /* Ruang aman agar judul tidak bertabrakan dengan tombol suara */
+    }
+
+    .board-title {
+      font-size: clamp(1.1rem, 2.1vw + 0.45vh, 1.85rem);
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-unselected);
+      text-align: center;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sound-toggle {
+      position: absolute;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: clamp(6px, 0.9vh, 8px) clamp(10px, 1.3vw, 14px);
+      border-radius: 999px;
+      border: 1px solid rgba(28, 22, 17, 0.16);
+      background-color: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(6px);
+      color: var(--text-unselected);
+      font-family: var(--font-main);
+      font-size: clamp(0.68rem, 1vw, 0.78rem);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(34, 24, 14, 0.06);
+      transition: background-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+
+    .sound-toggle:hover {
+      background-color: #ffffff;
+      box-shadow: 0 4px 12px rgba(34, 24, 14, 0.12);
+    }
+
+    .sound-toggle:active {
+      transform: translateY(-50%) scale(0.96);
+    }
+
+    .sound-toggle[data-muted="true"] {
+      opacity: 0.68;
+      background-color: rgba(235, 226, 213, 0.65);
+    }
+
+    .sound-icon {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       4. CSS GRID RESPONSIF (4x3 DESKTOP, 3x4 TABLET, 2x6 SMARTPHONE)
+       ========================================================================== */
+    .board-stage {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .category-grid {
+      width: 100%;
+      height: 100%;
+      max-width: 1680px;
+      min-height: 0;
+      min-width: 0;
+      perspective: 1200px; /* Perspektif 3D agar efek putaran terlihat tajam & elegan */
+      display: grid;
+      /* Default Desktop: 4 kolom x 3 baris */
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+      gap: clamp(10px, 1.8vmin, 22px);
+    }
+
+    /* Tablet / Layar Menengah: 3 kolom x 4 baris */
+    @media (max-width: 960px) {
+      .category-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-rows: repeat(4, minmax(0, 1fr));
+      }
+      .board-title {
+        letter-spacing: 0.12em;
+      }
+    }
+
+    /* Smartphone / Layar Sempit: 2 kolom x 6 baris */
+    @media (max-width: 580px) {
+      .category-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(6, minmax(0, 1fr));
+        gap: clamp(8px, 1.5vmin, 12px);
+      }
+      .board-header {
+        justify-content: flex-start;
+        padding: 0 96px 0 2px;
+      }
+      .board-title {
+        text-align: left;
+        font-size: clamp(0.82rem, 3.6vw, 1.05rem);
+        letter-spacing: 0.08em;
+      }
+    }
+
+    /* ==========================================================================
+       5. DESAIN KOTAK KATEGORI & INTERAKSI HOVER / DISABLED
+       ========================================================================== */
+    .category-tile {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      container-type: size; /* Memungkinkan penyesuaian ukuran berbasis dimensi kotak */
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: clamp(10px, 1.8vmin, 22px) clamp(12px, 2vmin, 24px);
+      border-radius: var(--radius-tile);
+      border: 1px solid var(--tile-border);
+      background-color: var(--tile-unselected);
+      color: var(--text-unselected);
+      font-family: var(--font-main);
+      font-weight: 700;
+      font-size: clamp(1rem, min(2.05vw, 3.8vh), 2.3rem);
+      line-height: 1.24;
+      letter-spacing: 0.02em;
+      word-break: normal;
+      overflow-wrap: break-word;
+      hyphens: none;
+      cursor: pointer;
+      overflow: hidden;
+      transform-style: preserve-3d;
+      box-shadow: var(--shadow-soft);
+      will-change: transform, background-color, color, box-shadow;
+      transition:
+        transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+        color 0.32s ease,
+        box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.35s ease;
+    }
+
+    @supports (font-size: 1cqi) {
+      .category-tile {
+        font-size: clamp(0.95rem, min(11.5cqi, 24cqh), 2.35rem);
+      }
+    }
+
+    /* Sorotan permukaan halus (subtle top highlight) */
+    .category-tile::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0) 55%);
+      pointer-events: none;
+      z-index: 1;
+      transition: opacity 0.35s ease;
+    }
+
+    /* Lapisan Siluet Latar Belakang per Kategori (Subtle Watermark) */
+    .tile-silhouette {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      color: #2b1f14;
+      opacity: 0.085;
+      transition: color 0.38s ease, opacity 0.38s ease, transform 0.35s ease;
+    }
+
+    .tile-silhouette svg {
+      width: auto;
+      height: 74%;
+      max-width: 74%;
+      max-height: 74%;
+      object-fit: contain;
+    }
+
+    .category-tile:not(:disabled):not(.is-selected):hover .tile-silhouette {
+      opacity: 0.12;
+      transform: scale(1.04);
+    }
+
+    .category-tile.is-selected .tile-silhouette,
+    .category-tile:disabled .tile-silhouette {
+      color: #ffffff;
+      opacity: 0.095;
+      transform: none;
+    }
+
+    /* Efek Hover hanya aktif pada kotak yang BELUM dipilih */
+    .category-tile:not(:disabled):not(.is-selected):hover {
+      transform: translateY(-3px);
+      background-color: var(--tile-unselected-hover);
+      box-shadow: var(--shadow-hover);
+    }
+
+    .category-tile:not(:disabled):not(.is-selected):focus-visible {
+      outline: 3px solid #1c1611;
+      outline-offset: 2px;
+    }
+
+    /* Teks kategori berada di atas layer siluet & efek ripple tanpa terpotong */
+    .tile-label {
+      position: relative;
+      z-index: 2;
+      display: block;
+      width: 100%;
+      padding: 0.14em 0.15em;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    /* ==========================================================================
+       6. ANIMASI KLIK (SPINNING 720deg + SCALE PULSE + GLOW FLASH -> SETTLE BLACK)
+       ========================================================================== */
+    @keyframes tileSelectSequence {
+      0% {
+        transform: perspective(1000px) rotateY(0deg) rotateZ(0deg) scale(0.92);
+        background-color: var(--tile-unselected);
+        color: var(--text-unselected);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+      }
+      28% {
+        transform: perspective(1000px) rotateY(240deg) rotateZ(-4deg) scale(1.06);
+        background-color: #9e7e56;
+        color: #ffffff;
+        box-shadow: 0 0 0 5px var(--glow-flash), 0 18px 36px rgba(236, 206, 168, 0.75);
+      }
+      60% {
+        transform: perspective(1000px) rotateY(540deg) rotateZ(3deg) scale(1.04);
+        background-color: #1f1914;
+        color: #ffffff;
+        box-shadow: 0 0 24px rgba(255, 245, 230, 0.45), var(--shadow-selected);
+      }
+      85% {
+        transform: perspective(1000px) rotateY(705deg) rotateZ(-1deg) scale(0.99);
+        background-color: #050505;
+        color: #ffffff;
+        box-shadow: var(--shadow-selected);
+      }
+      100% {
+        transform: perspective(1000px) rotateY(720deg) rotateZ(0deg) scale(1);
+        background-color: var(--tile-selected);
+        color: var(--text-selected);
+        box-shadow: var(--shadow-selected);
+      }
+    }
+
+    .category-tile.is-animating {
+      z-index: 10;
+      animation: tileSelectSequence 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Kondisi Kedua: Sudah Dipilih (Terkunci Permanen & Hitam Pekat) */
+    .category-tile.is-selected,
+    .category-tile:disabled {
+      background-color: var(--tile-selected);
+      color: var(--text-selected);
+      border-color: #000000;
+      box-shadow: var(--shadow-selected);
+      cursor: default;
+      transform: none;
+    }
+
+    .category-tile.is-selected::before,
+    .category-tile:disabled::before {
+      opacity: 0.06;
+    }
+
+    /* Efek Ripple Singkat Saat Ditekan */
+    .ripple-wave {
+      position: absolute;
+      z-index: 1;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.65) 0%, rgba(255, 255, 255, 0) 70%);
+      transform: scale(0);
+      pointer-events: none;
+      animation: rippleExpand 450ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes rippleExpand {
+      to {
+        transform: scale(2.8);
+        opacity: 0;
+      }
+    }
+
+    /* ==========================================================================
+       7. FOOTER MINIMALIS
+       ========================================================================== */
+    .board-footer {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: clamp(20px, 2.8vh, 28px);
+    }
+
+    .footer-caption {
+      font-size: clamp(0.8rem, 1.2vw + 0.2vh, 1rem);
+      font-weight: 600;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Bagian Atas: Judul & Pengaturan Suara -->
+    <header class="board-header">
+      <h1 class="board-title">CATEGORY SELECTION BOARD</h1>
+
+      <button
+        type="button"
+        id="soundToggleBtn"
+        class="sound-toggle"
+        aria-label="Toggle Sound Effects"
+        aria-pressed="true"
+        data-muted="false"
+      >
+        <!-- Ikon Speaker Aktif -->
+        <svg id="iconSoundOn" class="sound-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <!-- Ikon Speaker Mute -->
+        <svg id="iconSoundOff" class="sound-icon" style="display: none;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+        <span id="soundStatusText">SOUND ON</span>
+      </button>
+    </header>
+
+    <!-- Bagian Tengah: Papan Grid 12 Kategori -->
+    <main class="board-stage">
+      <section
+        id="categoryGrid"
+        class="category-grid"
+        aria-label="Quiz Categories"
+      ></section>
+    </main>
+
+    <!-- Bagian Bawah: Instruksi Singkat -->
+    <footer class="board-footer">
+      <p class="footer-caption">SELECT YOUR CATEGORY</p>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ========================================================================
+         1. DATA KATEGORI (TEPAT 12 KATEGORI SESUAI URUTAN & PENULISAN + SILUET)
+         ======================================================================== */
+      const CATEGORIES = [
+        {
+          id: "cat-01-science",
+          label: "Science",
+          svg: '<svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true"><circle cx="32" cy="32" r="5.5"/><ellipse cx="32" cy="32" rx="25" ry="9.5" fill="none" stroke="currentColor" stroke-width="3.5"/><ellipse cx="32" cy="32" rx="25" ry="9.5" transform="rotate(60 32 32)" fill="none" stroke="currentColor" stroke-width="3.5"/><ellipse cx="32" cy="32" rx="25" ry="9.5" transform="rotate(120 32 32)" fill="none" stroke="currentColor" stroke-width="3.5"/></svg>'
+        },
+        {
+          id: "cat-02-history",
+          label: "History",
+          svg: '<svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true"><polygon points="32,8 8,21 56,21"/><rect x="11" y="23" width="42" height="3.5" rx="1"/><rect x="14" y="29" width="5.5" height="20" rx="1"/><rect x="24.2" y="29" width="5.5" height="20" rx="1"/><rect x="34.3" y="29" width="5.5" height="20" rx="1"/><rect x="44.5" y="29" width="5.5" height="20" rx="1"/><rect x="9" y="51" width="46" height="4" rx="1.5"/></svg>'
+        },
+        {
+          id: "cat-03-geography",
+          label: "Geography",
+          svg: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="32" cy="30" r="19"/><ellipse cx="32" cy="30" rx="9" ry="19"/><line x1="13" y1="30" x2="51" y2="30"/><path d="M16 20.5c4.5 2 10.2 3 16 3s11.5-1 16-3"/><path d="M16 39.5c4.5-2 10.2-3 16-3s11.5 1 16 3"/><path d="M22 54h20M32 49v5"/></svg>'
+        },
+        {
+          id: "cat-04-economy",
+          label: "Economy",
+          svg: '<svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true"><rect x="12" y="38" width="8" height="16" rx="2"/><rect x="24" y="30" width="8" height="24" rx="2"/><rect x="36" y="22" width="8" height="32" rx="2"/><rect x="48" y="13" width="8" height="41" rx="2"/><path d="M13 28 L27 20 L38 14 L51 8" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><polygon points="54,6 45,6 51,14"/></svg>'
+        },
+        {
+          id: "cat-05-literature",
+          label: "Literature",
+          svg: '<svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true"><path d="M30 18c-6-4-15-5-21-3v32c6-2 15-1 21 3V18zm4 0c6-4 15-5 21-3v32c-6-2-15-1-21 3V18z"/><path d="M7 19v31c7-2 16-1 23 3h4c7-4 16-5 23-3V19" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>'
+        },
+        {
+          id: "cat-06-movies-entertainment",
+          label: "Movies & Entertainment",
+          svg: '<svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true"><rect x="10" y="26" width="44" height="27" rx="4"/><path d="M10 21l42-10 2 8-42 10z"/><line x1="19" y1="19" x2="23" y2="26" stroke="#eccea8" stroke-width="3"/><line x1="31" y1="16" x2="35" y2="23" stroke="#eccea8" stroke-width="3"/><line x1="43" y1="13" x2="47" y2="20" stroke="#eccea8" stroke-width="3"/><polygon points="28,33 28,46 39,39.5" fill="#eccea8" opacity="0.65"/></svg>'
+        },
+        {
+          id: "cat-07-music",
+          label: "Music",
+          svg: '<svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true"><path d="M24 44V16l26-5v28h-5V17.5l-16 3.2V44h-5z"/><circle cx="19" cy="45" r="7"/><circle cx="45" cy="40" r="7"/></svg>'
+        },
+        {
+          id: "cat-08-sports",
+          label: "Sports",
+          svg: '<svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true"><path d="M18 12h28v13c0 8.5-6.2 15-14 15s-14-6.5-14-15V12z"/><path d="M18 16h-6c0 7 3.2 11 7.5 12M46 16h6c0 7-3.2 11-7.5 12" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><rect x="29" y="39" width="6" height="9"/><rect x="21" y="48" width="22" height="5" rx="2"/></svg>'
+        },
+        {
+          id: "cat-09-culture",
+          label: "Culture",
+          svg: '<svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true"><path d="M12 14h40v4H12zM16 22h32v3.5H16z"/><rect x="21" y="18" width="4" height="34"/><rect x="39" y="18" width="4" height="34"/><path d="M10 14c7 4 37 4 44 0l-2-4c-7 3-33 3-40 0l-2 4z"/><rect x="15" y="50" width="34" height="4" rx="1.5"/></svg>'
+        },
+        {
+          id: "cat-10-technology",
+          label: "Technology",
+          svg: '<svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true"><rect x="18" y="18" width="28" height="28" rx="5"/><rect x="25" y="25" width="14" height="14" rx="2" fill="none" stroke="#eccea8" stroke-width="2.5" opacity="0.6"/><path d="M24 10v6M32 10v6M40 10v6M24 48v6M32 48v6M40 48v6M10 24h6M10 32h6M10 40h6M48 24h6M48 32h6M48 40h6" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>'
+        },
+        {
+          id: "cat-11-language",
+          label: "Language",
+          svg: '<svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true"><path d="M10 14h28a5 5 0 0 1 5 5v14a5 5 0 0 1-5 5H22l-8 7v-7h-4a5 5 0 0 1-5-5V19a5 5 0 0 1 5-5z"/><path d="M27 28h23a4 4 0 0 1 4 4v11a4 4 0 0 1-4 4h-3v6l-7-6H27a4 4 0 0 1-4-4V32a4 4 0 0 1 4-4z" opacity="0.72"/></svg>'
+        },
+        {
+          id: "cat-12-general-knowledge",
+          label: "General Knowledge",
+          svg: '<svg viewBox="0 0 64 64" fill="currentColor" aria-hidden="true"><path d="M32 10c-9.4 0-17 7.4-17 16.5 0 6 3.3 11.2 8.2 14.1 1.4.8 2.3 2.2 2.5 3.8h12.6c.2-1.6 1.1-3 2.5-3.8 4.9-2.9 8.2-8.1 8.2-14.1C49 17.4 41.4 10 32 10z"/><rect x="25" y="47" width="14" height="3.5" rx="1.5"/><rect x="27" y="52.5" width="10" height="3.5" rx="1.5"/></svg>'
+        }
+      ];
+
+      const STORAGE_PREFIX = "quiz_board_selected_v1_";
+      const SOUND_PREF_KEY = "quiz_board_sound_muted_v1";
+
+      /* ========================================================================
+         2. PENGELOLAAN LOCAL STORAGE (PER-KATEGORI UNIK & PREFERENSI SUARA)
+         ======================================================================== */
+      function isCategorySelected(categoryId) {
+        try {
+          return window.localStorage.getItem(STORAGE_PREFIX + categoryId) === "true";
+        } catch (err) {
+          return false;
+        }
+      }
+
+      function markCategorySelected(categoryId) {
+        try {
+          window.localStorage.setItem(STORAGE_PREFIX + categoryId, "true");
+        } catch (err) {
+          // Abaikan jika browser membatasi storage pada mode privat ekstrem
+        }
+      }
+
+      function getSavedMuteState() {
+        try {
+          return window.localStorage.getItem(SOUND_PREF_KEY) === "true";
+        } catch (err) {
+          return false;
+        }
+      }
+
+      function saveMuteState(muted) {
+        try {
+          window.localStorage.setItem(SOUND_PREF_KEY, muted ? "true" : "false");
+        } catch (err) {
+          // Abaikan error storage
+        }
+      }
+
+      /* ========================================================================
+         3. WEB AUDIO API SYNTHESIZER (EFEK SUARA DIGITAL HALUS & ELEGAN)
+         ======================================================================== */
+      let audioCtx = null;
+      let isMuted = getSavedMuteState();
+
+      function ensureAudioContext() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(function () {});
+        }
+      }
+
+      /**
+       * Menghasilkan aransemen fanfare kuis televisi yang meriah & berlapis:
+       * 1. Sub-bass punch lembut di awal klik (mantap seperti tombol panggung kuis)
+       * 2. Sparkling ascending arpeggio cepat (C5 -> E5 -> G5 -> B5 -> C6 -> E6)
+       * 3. Akor fanfare C major 9th hangat & bertenaga
+       * 4. Shimmering bell harmonics bernada tinggi selaras dengan putaran 3D spin
+       * Menggunakan DynamicsCompressorNode agar jernih dan tidak pecah.
+       */
+      function playSelectionChime() {
+        if (isMuted) return;
+        ensureAudioContext();
+        if (!audioCtx) return;
+
+        const now = audioCtx.currentTime;
+
+        // Master bus dengan DynamicsCompressor agar suara tetap bersih & tidak clipping
+        const compressor = audioCtx.createDynamicsCompressor();
+        compressor.threshold.setValueAtTime(-16, now);
+        compressor.knee.setValueAtTime(18, now);
+        compressor.ratio.setValueAtTime(6, now);
+        compressor.attack.setValueAtTime(0.004, now);
+        compressor.release.setValueAtTime(0.18, now);
+
+        const masterGain = audioCtx.createGain();
+        masterGain.gain.setValueAtTime(0.42, now);
+        compressor.connect(masterGain);
+        masterGain.connect(audioCtx.destination);
+
+        // 1. Stage Button Sub-Bass Punch (150Hz -> 58Hz)
+        const bassOsc = audioCtx.createOscillator();
+        const bassGain = audioCtx.createGain();
+        bassOsc.type = "sine";
+        bassOsc.frequency.setValueAtTime(155, now);
+        bassOsc.frequency.exponentialRampToValueAtTime(58, now + 0.14);
+
+        bassGain.gain.setValueAtTime(0.0001, now);
+        bassGain.gain.linearRampToValueAtTime(0.32, now + 0.01);
+        bassGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+
+        bassOsc.connect(bassGain);
+        bassGain.connect(compressor);
+        bassOsc.start(now);
+        bassOsc.stop(now + 0.2);
+
+        // 2. Sparkling Ascending Arpeggio (C5 -> E5 -> G5 -> B5 -> C6 -> E6)
+        const arpeggioNotes = [523.25, 659.25, 783.99, 987.77, 1046.50, 1318.51];
+        arpeggioNotes.forEach(function (freq, index) {
+          const startTime = now + index * 0.048;
+          const duration = 0.28 + index * 0.035;
+
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = index % 2 === 0 ? "triangle" : "sine";
+          osc.frequency.setValueAtTime(freq, startTime);
+
+          gain.gain.setValueAtTime(0.0001, startTime);
+          gain.gain.linearRampToValueAtTime(0.15, startTime + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+          osc.connect(gain);
+          gain.connect(compressor);
+          osc.start(startTime);
+          osc.stop(startTime + duration + 0.02);
+        });
+
+        // 3. Akor Fanfare Hangat & Bertenaga (C major 9th: C5, E5, G5, B5, D6)
+        const chordStart = now + 0.22;
+        const chordNotes = [
+          { freq: 523.25, type: "triangle", peak: 0.11 }, // C5
+          { freq: 659.25, type: "triangle", peak: 0.10 }, // E5
+          { freq: 783.99, type: "sine",     peak: 0.11 }, // G5
+          { freq: 987.77, type: "sine",     peak: 0.085 }, // B5
+          { freq: 1174.66, type: "triangle", peak: 0.08 } // D6
+        ];
+
+        chordNotes.forEach(function (note) {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = note.type;
+          osc.frequency.setValueAtTime(note.freq, chordStart);
+
+          gain.gain.setValueAtTime(0.0001, chordStart);
+          gain.gain.linearRampToValueAtTime(note.peak, chordStart + 0.035);
+          gain.gain.exponentialRampToValueAtTime(0.0001, chordStart + 0.56);
+
+          osc.connect(gain);
+          gain.connect(compressor);
+          osc.start(chordStart);
+          osc.stop(chordStart + 0.58);
+        });
+
+        // 4. Shimmering Bell / Sparkle Harmonics (G6 & C7) selaras kilatan cahaya putaran
+        const sparkles = [
+          { freq: 1567.98, delay: 0.30, dur: 0.46, peak: 0.075 }, // G6
+          { freq: 2093.00, delay: 0.36, dur: 0.44, peak: 0.065 }  // C7
+        ];
+
+        sparkles.forEach(function (sp) {
+          const spStart = now + sp.delay;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(sp.freq, spStart);
+
+          gain.gain.setValueAtTime(0.0001, spStart);
+          gain.gain.linearRampToValueAtTime(sp.peak, spStart + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, spStart + sp.dur);
+
+          osc.connect(gain);
+          gain.connect(compressor);
+          osc.start(spStart);
+          osc.stop(spStart + sp.dur + 0.02);
+        });
+      }
+
+      /* ========================================================================
+         4. KONTROL TOMBOL SOUND ON/OFF
+         ======================================================================== */
+      const soundToggleBtn = document.getElementById("soundToggleBtn");
+      const soundStatusText = document.getElementById("soundStatusText");
+      const iconSoundOn = document.getElementById("iconSoundOn");
+      const iconSoundOff = document.getElementById("iconSoundOff");
+
+      function updateSoundToggleUI() {
+        soundToggleBtn.setAttribute("data-muted", isMuted ? "true" : "false");
+        soundToggleBtn.setAttribute("aria-pressed", isMuted ? "false" : "true");
+        soundStatusText.textContent = isMuted ? "SOUND OFF" : "SOUND ON";
+        iconSoundOn.style.display = isMuted ? "none" : "block";
+        iconSoundOff.style.display = isMuted ? "block" : "none";
+      }
+
+      soundToggleBtn.addEventListener("click", function () {
+        isMuted = !isMuted;
+        saveMuteState(isMuted);
+        updateSoundToggleUI();
+
+        // Jika diaktifkan kembali, inisialisasi AudioContext & beri umpan balik lembut
+        if (!isMuted) {
+          ensureAudioContext();
+        }
+      });
+
+      /* ========================================================================
+         5. EFEK RIPPLE VISUAL & PENANGANAN PILIHAN KOTAK (ONE-WAY LOCK)
+         ======================================================================== */
+      function spawnRipple(buttonEl, event) {
+        const rect = buttonEl.getBoundingClientRect();
+        const size = Math.max(rect.width, rect.height);
+        const ripple = document.createElement("span");
+        ripple.className = "ripple-wave";
+        ripple.style.width = size + "px";
+        ripple.style.height = size + "px";
+
+        // Hitung titik klik atau gunakan titik tengah jika aktivasi via keyboard
+        const clientX = event && typeof event.clientX === "number" && event.clientX !== 0
+          ? event.clientX
+          : rect.left + rect.width / 2;
+        const clientY = event && typeof event.clientY === "number" && event.clientY !== 0
+          ? event.clientY
+          : rect.top + rect.height / 2;
+
+        ripple.style.left = (clientX - rect.left - size / 2) + "px";
+        ripple.style.top = (clientY - rect.top - size / 2) + "px";
+
+        buttonEl.appendChild(ripple);
+        ripple.addEventListener("animationend", function () {
+          ripple.remove();
+        });
+      }
+
+      function handleTileSelection(buttonEl, categoryId, event) {
+        // Pengaman ganda: jika sudah terpilih atau disabled, abaikan sepenuhnya
+        if (
+          buttonEl.disabled ||
+          buttonEl.classList.contains("is-selected") ||
+          isCategorySelected(categoryId)
+        ) {
+          return;
+        }
+
+        // 1. Kunci status segera secara permanen (DOM + LocalStorage)
+        buttonEl.disabled = true;
+        buttonEl.setAttribute("aria-disabled", "true");
+        buttonEl.classList.add("is-selected", "is-animating");
+        markCategorySelected(categoryId);
+
+        // 2. Mainkan efek suara tepat 1 kali bersamaan dengan animasi
+        playSelectionChime();
+
+        // 3. Jalankan efek ripple singkat
+        spawnRipple(buttonEl, event);
+
+        // 4. Bersihkan kelas animasi sementara setelah keyframe selesai
+        buttonEl.addEventListener(
+          "animationend",
+          function () {
+            buttonEl.classList.remove("is-animating");
+          },
+          { once: true }
+        );
+      }
+
+      /* ========================================================================
+         6. RENDER PAPAN 12 KATEGORI & RESTORASI STATUS SAAT LOAD
+         ======================================================================== */
+      function initBoard() {
+        updateSoundToggleUI();
+
+        const gridContainer = document.getElementById("categoryGrid");
+        const fragment = document.createDocumentFragment();
+
+        CATEGORIES.forEach(function (category) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.id = category.id;
+          btn.className = "category-tile";
+          btn.dataset.categoryId = category.id;
+
+          const silhouetteDiv = document.createElement("div");
+          silhouetteDiv.className = "tile-silhouette";
+          silhouetteDiv.innerHTML = category.svg;
+          btn.appendChild(silhouetteDiv);
+
+          const labelSpan = document.createElement("span");
+          labelSpan.className = "tile-label";
+          labelSpan.textContent = category.label;
+          btn.appendChild(labelSpan);
+
+          // Periksa apakah kategori ini sudah dipilih sebelumnya di LocalStorage
+          if (isCategorySelected(category.id)) {
+            btn.disabled = true;
+            btn.setAttribute("aria-disabled", "true");
+            btn.classList.add("is-selected");
+          } else {
+            btn.setAttribute("aria-disabled", "false");
+            btn.addEventListener("click", function (event) {
+              handleTileSelection(btn, category.id, event);
+            });
+          }
+
+          fragment.appendChild(btn);
+        });
+
+        gridContainer.appendChild(fragment);
+      }
+
+      // Inisialisasi aplikasi segera setelah DOM siap
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initBoard);
+      } else {
+        initBoard();
+      }
+    })();
+  </script>
+</body>
+</html>
